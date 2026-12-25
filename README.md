@@ -11,8 +11,10 @@ An Argentine macroeconomic data pipeline that combines **Data Engineering** (ing
 Interactive dashboard featuring:
 - KPIs for dollar vs. inflation by exchange rate type
 - Monthly real return chart (did the dollar beat inflation?)
-- **Purchasing power simulator** ("how much would I have today if I invested $X in date Y?")
+- **Purchasing power simulator**
 - BCRA international reserves (daily, USD millions)
+- Country risk (EMBI+ Argentina, basis points)
+- EMAE — Monthly Economic Activity Estimator (INDEC)
 - Historical exchange rate gap (blue, MEP, CCL vs. official)
 
 ---
@@ -24,7 +26,8 @@ In an economy with high inflation and multiple exchange rates, the decision "wha
 - Which type of dollar beat inflation in each period?
 - How much purchasing power was gained or lost by saving in pesos vs. in each dollar?
 - How did the exchange rate gap evolve and how does it relate to real returns?
-- How did BCRA international reserves evolve alongside FX and inflation?
+- How did BCRA international reserves and country risk evolve alongside FX and inflation?
+- How did economic activity (EMAE) evolve during these periods?
 
 The goal is not just to build a pipeline: it is to **enable a decision** with auditable data.
 
@@ -34,9 +37,9 @@ The goal is not just to build a pipeline: it is to **enable a decision** with au
 
 ```mermaid
 flowchart LR
-    A[Public APIs<br/>ArgentinaDatos · BCRA] --> B[Ingestion<br/>Python + requests]
+    A[Public APIs<br/>ArgentinaDatos · BCRA · datos.gob.ar] --> B[Ingestion<br/>Python + requests]
     B --> C[Bronze<br/>Raw Parquet]
-    C --> D[Silver<br/>dbt + DuckDB<br/>cleaning and validation]
+    C --> D[Silver<br/>dbt + DuckDB]
     D --> E[Gold<br/>Star schema<br/>facts and dimensions]
     E --> F[Streamlit<br/>Dashboard + simulator]
     F --> G[End user]
@@ -46,23 +49,20 @@ flowchart LR
     H --> F
 ```
 
-**Layers (Medallion architecture):**
-
-- **Bronze:** raw snapshots from each API in Parquet, partitioned by source and run date. No transformations.
-- **Silver:** dbt models that cast types, remove duplicates, apply *forward fill* for holidays and validate with data quality tests.
-- **Gold:** star schema with dimensions and fact tables (`fct_dolar_vs_inflacion`, `fct_brecha_cambiaria`, `fct_reservas`) ready for consumption.
-- **Consumption:** interactive dashboard with KPIs, reserves chart and a purchasing power simulator.
+- **Bronze:** raw Parquet snapshots by source and run date.
+- **Silver:** dbt models that cast types, remove duplicates and validate with data quality tests.
+- **Gold:** fact tables ready for consumption (`fct_dolar_vs_inflacion`, `fct_brecha_cambiaria`, `fct_reservas`, `fct_riesgo_pais`, `fct_emae`).
+- **Consumption:** Streamlit dashboard with KPIs, reserves, country risk, EMAE and a purchasing power simulator.
 
 ---
 
 ## 3. Data sources
 
-All sources are public, free and require no API key.
-
 | Source | What it provides | Endpoint |
 |---|---|---|
-| **ArgentinaDatos** | Historical dollar quotes (official, blue, MEP, CCL) and monthly inflation | `https://api.argentinadatos.com/v1/cotizaciones/dolares`<br/>`https://api.argentinadatos.com/v1/finanzas/indices/inflacion` |
-| **BCRA API** | International reserves (series ID 1) | `https://api.bcra.gob.ar/estadisticas/v4.0/Monetarias/1` |
+| **ArgentinaDatos** | Historical dollar quotes, monthly inflation, country risk | `api.argentinadatos.com/v1/...` |
+| **BCRA API** | International reserves (series ID 1) | `api.bcra.gob.ar/estadisticas/v4.0/Monetarias/1` |
+| **datos.gob.ar (INDEC)** | EMAE — Monthly Economic Activity Estimator | `apis.datos.gob.ar/series/api/series/?ids=143.3_NO_PR_2004_A_21` |
 
 ---
 
@@ -70,11 +70,12 @@ All sources are public, free and require no API key.
 
 | Layer | Tool | Why |
 |---|---|---|
-| Ingestion | Python + `requests` + `pandas` | Simple, reproducible, no heavy dependencies |
-| Storage | DuckDB + Parquet | Local OLAP, zero infrastructure, very fast for this volume |
-| Transformation | dbt | Lineage, tests, documentation and model versioning |
-| Visualization | Streamlit + Plotly | Interactive dashboard without writing frontend |
-| Automation | GitHub Actions | Daily cron, visible failures, no servers |
+| Ingestion | Python + `requests` + `pandas` | Simple, reproducible |
+| Storage | DuckDB + Parquet | Local OLAP, zero infrastructure |
+| Transformation | dbt | Lineage, tests, documentation |
+| Visualization | Streamlit + Plotly | Interactive dashboard |
+| Automation | GitHub Actions | Daily cron, visible failures |
+| Container | Docker | Portable deploy alternative |
 | Environment | Python 3.11 + venv | Reproducible on any machine |
 
 ---
@@ -85,26 +86,25 @@ All sources are public, free and require no API key.
 - **Monthly inflation** (CPI).
 - **Real return:** dollar variation − period inflation.
 - **Exchange rate gap:** (parallel dollar / official dollar − 1) × 100.
-- **Cumulative real return** by dollar type over a time window.
 - **BCRA international reserves:** daily series in USD millions.
+- **Country risk:** EMBI+ Argentina in basis points.
+- **EMAE:** Monthly Economic Activity Estimator (INDEC).
 - **Purchasing power simulator:** amount invested + start date → current value in each alternative.
 
 ---
 
 ## 6. Key Findings
 
-With 651 monthly records (4 exchange rates × ~163 months since 2011), 193 monthly gap observations and daily BCRA reserves:
-
-- **November 2026:** inflation was 1.50%. All four dollar types beat it: blue (+3.87%, real +2.37%), CCL (+5.15%, real +3.65%), MEP (+5.01%, real +3.51%) and official (+2.83%, real +1.33%).
-- **October 2026:** inflation was 2.20%. Blue dollar rose only +0.36% (real return −1.84%), while CCL barely matched it (−0.27% real). Saving in blue that month lost purchasing power against inflation.
-- **Latest month (December 2026):** real return is `NULL` until INDEC publishes CPI the following month — handled gracefully by the pipeline and shown as `NaN` in the dashboard.
-- **Exchange rate gap and reserves:** the dashboard tracks blue/official, MEP/official and CCL/official gaps monthly since 2011 alongside daily BCRA reserves.
+- **November 2026:** inflation 1.50%. All four dollar types beat it: blue (+3.87%, real +2.37%), CCL (+5.15%, real +3.65%), MEP (+5.01%, real +3.51%), official (+2.83%, real +1.33%).
+- **October 2026:** inflation 2.20%. Blue dollar rose only +0.36% (real −1.84%). Saving in blue that month lost purchasing power.
+- **December 2026:** real return is `NULL` until INDEC publishes CPI the following month — handled gracefully by the pipeline and shown as `NaN`.
+- **Exchange rate gap, reserves, country risk and EMAE:** the dashboard tracks all of them alongside FX and inflation, allowing cross-indicator analysis.
 
 ---
 
 ## 7. Roadmap
 
-- [x] **Phase 0** — Define the business question and architecture (this README).
+- [x] **Phase 0** — Define the business question and architecture.
 - [x] **Phase 1** — Local environment, repo structure and `.gitignore`.
 - [x] **Phase 2** — Ingestion of ArgentinaDatos and BCRA into Bronze (Parquet).
 - [x] **Phase 3** — dbt + DuckDB modeling (Silver and Gold) with data quality tests.
@@ -112,33 +112,36 @@ With 651 monthly records (4 exchange rates × ~163 months since 2011), 193 month
 - [x] **Phase 5** — Streamlit dashboard with KPIs and simulator.
 - [x] **Phase 6** — Final documentation, findings and public deployment.
 - [x] **Phase 7** — Add BCRA reserves chart and MIT license.
+- [x] **Phase 8** — Add country risk (EMBI+) and EMAE indicators.
+- [x] **Phase 9** — Add Dockerfile for portable deployment.
 
 ---
 
 ## 8. How to run it locally
 
 ```bash
-# 1. Clone the repo
 git clone https://github.com/victoriadercole1209/argentina-macro-lab.git
 cd argentina-macro-lab
 
-# 2. Create environment and install dependencies
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-# 3. Run ingestion
 python ingestion/ingest.py
-
-# 4. Run dbt models and tests
 cd dbt_project && dbt build --profiles-dir . && cd ..
-
-# 5. Export dashboard data (CSVs)
 python scripts/export_dashboard_data.py
-
-# 6. Launch the dashboard
 streamlit run dashboard/app.py
 ```
+
+## 8b. Docker
+
+```bash
+docker build -t argentina-macro-lab .
+docker run -p 8501:8501 argentina-macro-lab
+# Open http://localhost:8501
+```
+
+The Dockerfile uses Python 3.11-slim, installs dependencies from `requirements.txt` and serves the dashboard with Streamlit on port 8501. It is a portable alternative to Streamlit Cloud (e.g. for Hugging Face Spaces, Railway, Render, or any container host).
 
 ---
 
@@ -148,49 +151,56 @@ streamlit run dashboard/app.py
 argentina-macro-lab/
 ├─ README.md
 ├─ LICENSE
+├─ Dockerfile
+├─ .dockerignore
 ├─ requirements.txt
 ├─ config.yaml
 ├─ .gitignore
 ├─ ingestion/
-│  └─ ingest.py                  # API ingestion → Bronze (Parquet)
+│  └─ ingest.py
 ├─ dbt_project/
 │  ├─ dbt_project.yml
 │  ├─ profiles.yml
 │  └─ models/
-│     ├─ staging/                # Silver: cleaning and validation
+│     ├─ staging/
 │     │  ├─ stg_dolares.sql
 │     │  ├─ stg_inflacion.sql
-│     │  └─ stg_reservas.sql
-│     ├─ marts/                  # Gold: facts and dimensions
+│     │  ├─ stg_reservas.sql
+│     │  ├─ stg_riesgo_pais.sql
+│     │  └─ stg_emae.sql
+│     ├─ marts/
 │     │  ├─ fct_dolar_vs_inflacion.sql
 │     │  ├─ fct_brecha_cambiaria.sql
-│     │  └─ fct_reservas.sql
-│     └─ schema.yml              # Data quality tests
+│     │  ├─ fct_reservas.sql
+│     │  ├─ fct_riesgo_pais.sql
+│     │  └─ fct_emae.sql
+│     └─ schema.yml
 ├─ scripts/
-│  └─ export_dashboard_data.py   # Export Gold tables → CSV for dashboard
+│  └─ export_dashboard_data.py
 ├─ dashboard/
-│  ├─ app.py                     # Streamlit + Plotly
-│  └─ data/                      # Auto-generated CSVs (committed by CI)
+│  ├─ app.py
+│  └─ data/
 └─ .github/
    └─ workflows/
-      └─ pipeline.yml            # Daily cron: ingest + dbt + export + commit
+      └─ pipeline.yml
 ```
 
 ---
 
 ## 10. Design decisions
 
-- **DuckDB instead of a cloud warehouse:** data volume is small (daily and monthly series), DuckDB offers local OLAP with no cost or credentials, and the `.duckdb` file is versioned as a CI artifact.
-- **dbt for transformations:** provides tests, lineage and automatic documentation, and makes business logic auditable in versioned SQL.
-- **Idempotency in ingestion:** each run overwrites the Parquet file for its date, so re-running the pipeline never duplicates data.
-- **Bronze/Silver/Gold separation:** allows reprocessing without hitting the APIs again and isolates data quality issues in the Silver layer.
-- **CSV export for dashboard:** Streamlit Cloud cannot read gitignored Parquet/DuckDB files, so the CI workflow exports Gold tables to CSV and commits them back (`[skip ci]`) — keeping the dashboard always up to date without manual intervention.
+- **DuckDB instead of a cloud warehouse:** small volume, no cost, no credentials.
+- **dbt for transformations:** tests, lineage and documentation in versioned SQL.
+- **Idempotency:** each run overwrites the Parquet for its date.
+- **Bronze/Silver/Gold separation:** reprocess without hitting APIs, isolate data quality issues.
+- **CSV export for dashboard:** Streamlit Cloud cannot read gitignored Parquet/DuckDB; CI exports Gold tables to CSV and commits them back (`[skip ci]`).
+- **Dockerfile:** portable deploy alternative — works on any container host.
 
 ---
 
 ## 11. Project status
 
-✅ **Completed end-to-end.** All phases (0–7) done: ingestion, dbt modeling with tests, daily automation, public dashboard with BCRA reserves and documentation.
+✅ **Completed end-to-end.** All phases (0–9) done: ingestion, dbt modeling with tests, daily automation, public dashboard with reserves, country risk and EMAE, Docker and documentation.
 
 ---
 
