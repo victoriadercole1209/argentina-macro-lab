@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: stg_dolares
+    columns:
+      - name: fecha
+        tests:
+          - not_null
+      - name: tipo_dolar
+        tests:
+          - accepted_values:
+              values: ['oficial', 'blue', 'mep', 'ccl']
+      - name: venta
+        tests:
+          - not_null
+
+  - name: stg_inflacion
+    columns:
+      - name: fecha
+        tests:
+          - not_null
+      - name: inflacion_pct
+        tests:
+          - not_null
+
+  - name: fct_dolar_vs_inflacion
+    columns:
+      - name: mes
+        tests:
+          - not_null
+      - name: tipo_dolar
+        tests:
+          - not_null
