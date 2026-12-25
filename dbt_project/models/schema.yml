@@ -6,7 +6,7 @@ models:
       - name: fecha
         tests:
           - not_null
-            - name: tipo_dolar
+      - name: tipo_dolar
         tests:
           - accepted_values:
               arguments:
