@@ -1,0 +1,35 @@
+# Configuración central del pipeline Argentina Macro Lab
+# Todos los endpoints y parámetros en un solo lugar.
+
+project:
+  name: argentina-macro-lab
+  timezone: America/Argentina/Buenos_Aires
+
+paths:
+  bronze_dir: data/bronze
+  duckdb_path: dbt_project/warehouse.duckdb
+  log_dir: logs
+
+sources:
+  argentinadatos:
+    base_url: https://api.argentinadatos.com
+    endpoints:
+      dolares: /v1/cotizaciones/dolares
+      inflacion: /v1/finanzas/indices/inflacion
+    timeout_seconds: 30
+
+  bcra:
+    base_url: https://api.bcra.gob.ar
+    endpoints:
+      reservas: /estadisticas/v4.0/Monetarias/1
+    timeout_seconds: 30
+    series:
+      reservas_id: 1
+
+ingestion:
+  max_retries: 3
+  backoff_seconds: 2
+
+logging:
+  level: INFO
+  format: "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
