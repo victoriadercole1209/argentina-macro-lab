@@ -1,7 +1,5 @@
 .git/
 .venv/
-data/
 logs/
-dashboard/data/
 dbt_project/target/
 dbt_project/warehouse.duckdb

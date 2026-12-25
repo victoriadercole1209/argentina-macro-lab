@@ -1,5 +1,16 @@
 {{ config(materialized='view') }}
 
+with raw as (
+    select
+        *,
+        filename,
+        row_number() over (
+            partition by cast(fecha as date), lower(trim(casa))
+            order by filename desc
+        ) as rn
+    from read_parquet('../data/bronze/argentinadatos/dolares/*.parquet', filename=true)
+)
+
 select
     cast(fecha as date) as fecha,
     lower(trim(casa)) as casa_raw,
@@ -12,6 +23,7 @@ select
     end as tipo_dolar,
     cast(compra as double) as compra,
     cast(venta as double) as venta
-from read_parquet('../data/bronze/argentinadatos/dolares/*.parquet')
-where fecha is not null
+from raw
+where rn = 1
+  and fecha is not null
   and venta is not null

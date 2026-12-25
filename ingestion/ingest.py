@@ -125,6 +125,13 @@ def ingest_datos_gob_ar_emae(config, run_date, logger) -> Path:
     if not data:
         raise ValueError("EMAE returned no data")
     df = pd.DataFrame(data, columns=["fecha", "valor"])
+    logger.info(
+        "EMAE rows=%d range=%s..%s non_null=%d",
+        len(df),
+        df["fecha"].min(),
+        df["fecha"].max(),
+        int(df["valor"].notna().sum()),
+    )
     out_dir = Path(config["paths"]["bronze_dir"]) / "datos_gob_ar" / "emae"
     out_path = save_parquet(df, out_dir, run_date)
     logger.info("Saved %d rows -> %s", len(df), out_path)

@@ -36,3 +36,7 @@ config.local.yaml
 
 # Exception: CSV del dashboard (se commitean)
 !dashboard/data/
+
+
+# Local report drafts
+informe_proyecto.html
