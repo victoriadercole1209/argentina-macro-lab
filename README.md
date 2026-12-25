@@ -4,6 +4,16 @@
 
 An Argentine macroeconomic data pipeline that combines **Data Engineering** (ingestion, modeling, quality and automation), **Analytics** (KPIs and visualization) and **Data Science / Business Analytics** (purchasing power simulator) to answer a concrete business question.
 
+## 🔗 Live Demo
+
+👉 **[Open the live dashboard](https://argentina-macro-lab.streamlit.app)**
+
+Interactive dashboard featuring:
+- KPIs for dollar vs. inflation by exchange rate type
+- Monthly real return chart (did the dollar beat inflation?)
+- **Purchasing power simulator** ("how much would I have today if I invested $X in date Y?")
+- Historical exchange rate gap (blue, MEP, CCL vs. official)
+
 ---
 
 ## 1. The question this project answers
@@ -31,13 +41,14 @@ flowchart LR
 
     H[GitHub Actions<br/>daily cron] --> B
     H --> D
+    H --> F
 ```
 
 **Layers (Medallion architecture):**
 
 - **Bronze:** raw snapshots from each API in Parquet, partitioned by source and run date. No transformations.
 - **Silver:** dbt models that cast types, remove duplicates, apply *forward fill* for holidays and validate with data quality tests.
-- **Gold:** star schema with dimensions (`dim_date`, `dim_fx_type`) and fact tables (`fct_fx_daily`, `fct_macro_daily`) ready for consumption.
+- **Gold:** star schema with dimensions and fact tables (`fct_dolar_vs_inflacion`, `fct_brecha_cambiaria`) ready for consumption.
 - **Consumption:** interactive dashboard with KPIs and a purchasing power simulator.
 
 ---
@@ -66,7 +77,7 @@ All sources are public, free and require no API key.
 
 ---
 
-## 5. Metrics and KPIs to be calculated
+## 5. Metrics and KPIs calculated
 
 - **Monthly dollar variation** by type (official, blue, MEP, CCL).
 - **Monthly inflation** (CPI).
@@ -77,21 +88,18 @@ All sources are public, free and require no API key.
 
 ---
 
-## 6. Roadmap
+## 6. Key Findings
 
-- [x] **Phase 0** — Define the business question and architecture (this README).
-- [x] **Phase 1** — Local environment, repo structure and `.gitignore`.
-- [x] **Phase 2** — Ingestion of ArgentinaDatos and BCRA into Bronze (Parquet).
-- [x] **Phase 3** — dbt + DuckDB modeling (Silver and Gold) with data quality tests.
-- [ ] **Phase 4** — Automation with GitHub Actions (daily cron).
-- [ ] **Phase 5** — Streamlit dashboard with KPIs and simulator.
-- [ ] **Phase 6** — Final documentation, findings and public deployment.
+With 651 monthly records (4 exchange rates × ~163 months since 2011) and 193 monthly gap observations:
+
+- **November 2026:** inflation was 1.50%. All four dollar types beat it: blue (+3.87%, real +2.37%), CCL (+5.15%, real +3.65%), MEP (+5.01%, real +3.51%) and official (+2.83%, real +1.33%).
+- **October 2026:** inflation was 2.20%. Blue dollar rose only +0.36% (real return −1.84%), while CCL barely matched it (−0.27% real). Saving in blue that month lost purchasing power against inflation.
+- **Latest month (December 2026):** real return is `NULL` until INDEC publishes CPI the following month — handled gracefully by the pipeline and shown as `NaN` in the dashboard.
+- **Exchange rate gap:** the dashboard tracks blue/offical, MEP/official and CCL/official gaps monthly since 2011.
 
 ---
 
 ## 7. How to run it locally
-
-> _Section under construction — will be completed as phases progress._
 
 ```bash
 # 1. Clone the repo
@@ -107,9 +115,12 @@ pip install -r requirements.txt
 python ingestion/ingest.py
 
 # 4. Run dbt models and tests
-cd dbt_project && dbt build
+cd dbt_project && dbt build --profiles-dir . && cd ..
 
-# 5. Launch the dashboard
+# 5. Export dashboard data (CSVs)
+python scripts/export_dashboard_data.py
+
+# 6. Launch the dashboard
 streamlit run dashboard/app.py
 ```
 
@@ -124,35 +135,41 @@ argentina-macro-lab/
 ├─ config.yaml
 ├─ .gitignore
 ├─ ingestion/
-│  └─ ingest.py              # API ingestion → Bronze (Parquet)
+│  └─ ingest.py                  # API ingestion → Bronze (Parquet)
 ├─ dbt_project/
 │  ├─ dbt_project.yml
 │  ├─ profiles.yml
 │  └─ models/
-│     ├─ staging/            # Silver: cleaning and validation
-│     ├─ marts/              # Gold: facts and dimensions
-│     └─ schema.yml          # Data quality tests
+│     ├─ staging/                # Silver: cleaning and validation
+│     │  ├─ stg_dolares.sql
+│     │  ├─ stg_inflacion.sql
+│     │  └─ stg_reservas.sql
+│     ├─ marts/                  # Gold: facts and dimensions
+│     │  ├─ fct_dolar_vs_inflacion.sql
+│     │  └─ fct_brecha_cambiaria.sql
+│     └─ schema.yml              # Data quality tests
+├─ scripts/
+│  └─ export_dashboard_data.py   # Export Gold tables → CSV for dashboard
 ├─ dashboard/
-│  └─ app.py                 # Streamlit + Plotly
+│  ├─ app.py                     # Streamlit + Plotly
+│  └─ data/                      # Auto-generated CSVs (committed by CI)
 └─ .github/
    └─ workflows/
-      └─ pipeline.yml        # Daily cron: ingestion + dbt build
+      └─ pipeline.yml            # Daily cron: ingest + dbt + export + commit
 ```
 
 ---
 
-## 9. Design decisions
+## 10
+
+9. Design decisions
 
 - **DuckDB instead of a cloud warehouse:** data volume is small (daily and monthly series), DuckDB offers local OLAP with no cost or credentials, and the `.duckdb` file is versioned as a CI artifact.
 - **dbt for transformations:** provides tests, lineage and automatic documentation, and makes business logic auditable in versioned SQL.
 - **Idempotency in ingestion:** each run overwrites the Parquet file for its date, so re-running the pipeline never duplicates data.
 - **Bronze/Silver/Gold separation:** allows reprocessing without hitting the APIs again and isolates data quality issues in the Silver layer.
+- **CSV export for dashboard:** Streamlit Cloud cannot read gitignored Parquet/DuckDB files, so the CI workflow exports Gold tables to CSV and commits them back (`[skip ci]`) — keeping the dashboard always up to date without manual intervention.
 
----
-
-## 10. Project status
-
-🚧 **Under construction.** Phase 0 completed. Next milestone: Phase 1 (environment and structure).
 
 ---
 
