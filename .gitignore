@@ -33,3 +33,6 @@ Thumbs.db
 # Secretos y configuración local
 .env
 config.local.yaml
+
+# Exception: CSV del dashboard (se commitean)
+!dashboard/data/

@@ -2,9 +2,11 @@ name: Daily pipeline
 
 on:
   schedule:
-    # 11:00 AM Argentina = 14:00 UTC
     - cron: '0 14 * * *'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -29,6 +31,16 @@ jobs:
       - name: Run dbt build
         working-directory: dbt_project
         run: dbt build --profiles-dir .
+
+      - name: Export dashboard CSVs
+        run: python scripts/export_dashboard_data.py
+
+      - name: Commit dashboard CSVs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add dashboard/data/*.csv
+          git diff --cached --quiet || (git commit -m "chore: update dashboard data [skip ci]" && git push)
 
       - name: Upload DuckDB warehouse as artifact
         uses: actions/upload-artifact@v4
