@@ -41,3 +41,21 @@ models:
       - name: reservas_usd_millones
         tests:
           - not_null
+
+  - name: fct_riesgo_pais
+    columns:
+      - name: fecha
+        tests:
+          - not_null
+      - name: riesgo_pais_puntos
+        tests:
+          - not_null
+
+  - name: fct_emae
+    columns:
+      - name: mes
+        tests:
+          - not_null
+      - name: emae_indice
+        tests:
+          - not_null

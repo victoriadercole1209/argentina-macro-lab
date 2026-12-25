@@ -1,7 +1,7 @@
 """
 Argentina Macro Lab — Ingesta de datos (capa Bronze).
 
-Trae datos de APIs públicas (ArgentinaDatos, BCRA) y los guarda
+Trae datos de APIs públicas (ArgentinaDatos, BCRA, datos.gob.ar) y los guarda
 como Parquet en data/bronze/<fuente>/<tabla>/<fecha>.parquet.
 
 - Reintentos con backoff exponencial (tenacity)
@@ -24,8 +24,6 @@ from tenacity import (
 )
 
 
-# ---------- Configuracion y logging ----------
-
 def load_config() -> dict:
     with open("config.yaml", "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
@@ -39,8 +37,6 @@ def setup_logging(config: dict) -> logging.Logger:
     return logging.getLogger("ingest")
 
 
-# ---------- HTTP con reintentos ----------
-
 @retry(
     stop=stop_after_attempt(3),
     wait=wait_exponential(multiplier=1, min=2, max=10),
@@ -53,21 +49,13 @@ def fetch_json(url: str, timeout: int = 30):
     return response.json()
 
 
-# ---------- Persistencia ----------
-
 def save_parquet(df: pd.DataFrame, out_dir: Path, run_date: str) -> Path:
-    """Guarda df como Parquet, particionado por fecha de corrida.
-
-    Idempotente: re-ejecutar el mismo dia sobrescribe el archivo.
-    """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"{run_date}.parquet"
     df.to_parquet(out_path, index=False)
     return out_path
 
-
-# ---------- Ingesta por fuente ----------
 
 def ingest_argentinadatos_dolares(config, run_date, logger) -> Path:
     src = config["sources"]["argentinadatos"]
@@ -93,11 +81,23 @@ def ingest_argentinadatos_inflacion(config, run_date, logger) -> Path:
     return out_path
 
 
+def ingest_argentinadatos_riesgo_pais(config, run_date, logger) -> Path:
+    src = config["sources"]["argentinadatos"]
+    url = f"{src['base_url']}{src['endpoints']['riesgo_pais']}"
+    logger.info("Fetching ArgentinaDatos riesgo pais: %s", url)
+    data = fetch_json(url, timeout=src["timeout_seconds"])
+    df = pd.DataFrame(data)
+    out_dir = Path(config["paths"]["bronze_dir"]) / "argentinadatos" / "riesgo_pais"
+    out_path = save_parquet(df, out_dir, run_date)
+    logger.info("Saved %d rows -> %s", len(df), out_path)
+    return out_path
+
+
 def ingest_bcra_reservas(config, run_date, logger) -> Path:
     src = config["sources"]["bcra"]
     series_id = src["series"]["reservas_id"]
     hasta = date.today()
-    desde = hasta - timedelta(days=365 * 5)  # ultimos 5 anios
+    desde = hasta - timedelta(days=365 * 5)
     url = (
         f"{src['base_url']}{src['endpoints']['reservas']}"
         f"?Desde={desde.isoformat()}&Hasta={hasta.isoformat()}"
@@ -116,7 +116,20 @@ def ingest_bcra_reservas(config, run_date, logger) -> Path:
     return out_path
 
 
-# ---------- Orquestacion ----------
+def ingest_datos_gob_ar_emae(config, run_date, logger) -> Path:
+    src = config["sources"]["datos_gob_ar"]
+    url = f"{src['base_url']}{src['endpoints']['emae']}"
+    logger.info("Fetching datos.gob.ar EMAE: %s", url)
+    payload = fetch_json(url, timeout=src["timeout_seconds"])
+    data = payload.get("data") or []
+    if not data:
+        raise ValueError("EMAE returned no data")
+    df = pd.DataFrame(data, columns=["fecha", "valor"])
+    out_dir = Path(config["paths"]["bronze_dir"]) / "datos_gob_ar" / "emae"
+    out_path = save_parquet(df, out_dir, run_date)
+    logger.info("Saved %d rows -> %s", len(df), out_path)
+    return out_path
+
 
 def main():
     config = load_config()
@@ -128,7 +141,9 @@ def main():
     for name, fn in [
         ("argentinadatos_dolares", ingest_argentinadatos_dolares),
         ("argentinadatos_inflacion", ingest_argentinadatos_inflacion),
+        ("argentinadatos_riesgo_pais", ingest_argentinadatos_riesgo_pais),
         ("bcra_reservas", ingest_bcra_reservas),
+        ("datos_gob_ar_emae", ingest_datos_gob_ar_emae),
     ]:
         try:
             results[name] = str(fn(config, run_date, logger))

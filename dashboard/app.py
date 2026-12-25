@@ -22,20 +22,21 @@ def load_data():
     df_dolar = pd.read_csv(DATA_DIR / "fct_dolar_vs_inflacion.csv", parse_dates=["mes"])
     df_brecha = pd.read_csv(DATA_DIR / "fct_brecha_cambiaria.csv", parse_dates=["mes"])
     reservas_path = DATA_DIR / "fct_reservas.csv"
-    if reservas_path.exists():
-        df_reservas = pd.read_csv(reservas_path, parse_dates=["fecha"])
-    else:
-        df_reservas = pd.DataFrame(columns=["fecha", "reservas_usd_millones"])
-    return df_dolar, df_brecha, df_reservas
+    df_reservas = pd.read_csv(reservas_path, parse_dates=["fecha"]) if reservas_path.exists() else pd.DataFrame(columns=["fecha", "reservas_usd_millones"])
+    riesgo_path = DATA_DIR / "fct_riesgo_pais.csv"
+    df_riesgo = pd.read_csv(riesgo_path, parse_dates=["fecha"]) if riesgo_path.exists() else pd.DataFrame(columns=["fecha", "riesgo_pais_puntos"])
+    emae_path = DATA_DIR / "fct_emae.csv"
+    df_emae = pd.read_csv(emae_path, parse_dates=["mes"]) if emae_path.exists() else pd.DataFrame(columns=["mes", "emae_indice"])
+    return df_dolar, df_brecha, df_reservas, df_riesgo, df_emae
 
 
 st.title("🇦🇷 Argentina Macro Lab")
 st.markdown(
-    "### Did the dollar beat inflation? · *Official data from ArgentinaDatos and BCRA*"
+    "### Did the dollar beat inflation? · *Official data from ArgentinaDatos, BCRA and INDEC*"
 )
 
 try:
-    df_dolar, df_brecha, df_reservas = load_data()
+    df_dolar, df_brecha, df_reservas, df_riesgo, df_emae = load_data()
 except FileNotFoundError:
     st.error(
         "No data available yet. Run the pipeline first: "
@@ -56,7 +57,8 @@ with st.sidebar:
     st.markdown("---")
     st.markdown(
         "**Sources:** [ArgentinaDatos](https://argentinadatos.com) · "
-        "[BCRA](https://www.bcra.gob.ar)"
+        "[BCRA](https://www.bcra.gob.ar) · "
+        "[datos.gob.ar](https://datos.gob.ar)"
     )
 
 label_tipo = TIPO_LABELS.get(tipo, tipo.title())
@@ -184,16 +186,45 @@ if not df_reservas.empty:
         df_reservas,
         x="fecha",
         y="reservas_usd_millones",
-        labels={
-            "fecha": "Date",
-            "reservas_usd_millones": "Reserves (USD millions)",
-        },
+        labels={"fecha": "Date", "reservas_usd_millones": "Reserves (USD millions)"},
         color_discrete_sequence=["#2ca02c"],
     )
     fig_res.update_layout(showlegend=False, hovermode="x unified")
     st.plotly_chart(fig_res, use_container_width=True)
 else:
     st.info("Reserves data will appear after the next pipeline run.")
+
+st.markdown("---")
+
+st.subheader("Country Risk (EMBI+ Argentina, basis points)")
+if not df_riesgo.empty:
+    fig_rp = px.line(
+        df_riesgo,
+        x="fecha",
+        y="riesgo_pais_puntos",
+        labels={"fecha": "Date", "riesgo_pais_puntos": "Country risk (bps)"},
+        color_discrete_sequence=["#ff7f0e"],
+    )
+    fig_rp.update_layout(showlegend=False, hovermode="x unified")
+    st.plotly_chart(fig_rp, use_container_width=True)
+else:
+    st.info("Country risk data will appear after the next pipeline run.")
+
+st.markdown("---")
+
+st.subheader("EMAE — Monthly Economic Activity Estimator (index)")
+if not df_emae.empty:
+    fig_emae = px.line(
+        df_emae,
+        x="mes",
+        y="emae_indice",
+        labels={"mes": "Month", "emae_indice": "EMAE index"},
+        color_discrete_sequence=["#9467bd"],
+    )
+    fig_emae.update_layout(showlegend=False, hovermode="x unified")
+    st.plotly_chart(fig_emae, use_container_width=True)
+else:
+    st.info("EMAE data will appear after the next pipeline run.")
 
 st.markdown("---")
 

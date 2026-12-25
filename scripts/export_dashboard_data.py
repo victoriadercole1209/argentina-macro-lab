@@ -16,6 +16,8 @@ TABLES = {
     "fct_dolar_vs_inflacion": "ORDER BY mes, tipo_dolar",
     "fct_brecha_cambiaria": "ORDER BY mes",
     "fct_reservas": "ORDER BY fecha",
+    "fct_riesgo_pais": "ORDER BY fecha",
+    "fct_emae": "ORDER BY mes",
 }
 
 

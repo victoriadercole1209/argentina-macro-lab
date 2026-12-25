@@ -1,6 +1,3 @@
-# Configuración central del pipeline Argentina Macro Lab
-# Todos los endpoints y parámetros en un solo lugar.
-
 project:
   name: argentina-macro-lab
   timezone: America/Argentina/Buenos_Aires
@@ -16,6 +13,7 @@ sources:
     endpoints:
       dolares: /v1/cotizaciones/dolares
       inflacion: /v1/finanzas/indices/inflacion
+      riesgo_pais: /v1/finanzas/indices/riesgo-pais
     timeout_seconds: 30
 
   bcra:
@@ -25,6 +23,12 @@ sources:
     timeout_seconds: 30
     series:
       reservas_id: 1
+
+  datos_gob_ar:
+    base_url: https://apis.datos.gob.ar
+    endpoints:
+      emae: /series/api/series/?ids=143.3_NO_PR_2004_A_21&limit=1000&format=json
+    timeout_seconds: 30
 
 ingestion:
   max_retries: 3
