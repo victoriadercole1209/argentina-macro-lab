@@ -22,11 +22,23 @@ def load_data():
     df_dolar = pd.read_csv(DATA_DIR / "fct_dolar_vs_inflacion.csv", parse_dates=["mes"])
     df_brecha = pd.read_csv(DATA_DIR / "fct_brecha_cambiaria.csv", parse_dates=["mes"])
     reservas_path = DATA_DIR / "fct_reservas.csv"
-    df_reservas = pd.read_csv(reservas_path, parse_dates=["fecha"]) if reservas_path.exists() else pd.DataFrame(columns=["fecha", "reservas_usd_millones"])
+    df_reservas = (
+        pd.read_csv(reservas_path, parse_dates=["fecha"])
+        if reservas_path.exists()
+        else pd.DataFrame(columns=["fecha", "reservas_usd_millones"])
+    )
     riesgo_path = DATA_DIR / "fct_riesgo_pais.csv"
-    df_riesgo = pd.read_csv(riesgo_path, parse_dates=["fecha"]) if riesgo_path.exists() else pd.DataFrame(columns=["fecha", "riesgo_pais_puntos"])
+    df_riesgo = (
+        pd.read_csv(riesgo_path, parse_dates=["fecha"])
+        if riesgo_path.exists()
+        else pd.DataFrame(columns=["fecha", "riesgo_pais_puntos"])
+    )
     emae_path = DATA_DIR / "fct_emae.csv"
-    df_emae = pd.read_csv(emae_path, parse_dates=["mes"]) if emae_path.exists() else pd.DataFrame(columns=["mes", "emae_indice"])
+    df_emae = (
+        pd.read_csv(emae_path, parse_dates=["mes"])
+        if emae_path.exists()
+        else pd.DataFrame(columns=["mes", "emae_indice"])
+    )
     return df_dolar, df_brecha, df_reservas, df_riesgo, df_emae
 
 
@@ -88,6 +100,19 @@ c4.metric(
     delta=f"{'beat' if delta_pct >= 0 else 'lost vs.'} inflation",
     delta_color="normal" if delta_pct >= 0 else "inverse",
 )
+
+if not df_riesgo.empty or not df_emae.empty:
+    r1, r2 = st.columns(2)
+    if not df_riesgo.empty:
+        r1.metric(
+            "Latest country risk (EMBI+)",
+            f"{df_riesgo.iloc[-1]['riesgo_pais_puntos']:,.0f} bps",
+        )
+    if not df_emae.empty:
+        r2.metric(
+            "Latest EMAE index",
+            f"{df_emae.iloc[-1]['emae_indice']:,.2f}",
+        )
 
 st.markdown("---")
 
@@ -177,6 +202,93 @@ if not df_periodo.empty:
         f"In pesos, \\${monto:,.0f} from {mes_inicio.date()} is equivalent to "
         f"\\${monto / (1 + inflacion_acum):,.0f} today in purchasing power."
     )
+
+    # Contexto macro (riesgo país y EMAE) en fecha de inicio vs último dato
+    ctx_rows = []
+    if not df_riesgo.empty:
+        r_m = df_riesgo.copy()
+        r_m["mes"] = pd.to_datetime(r_m["fecha"]).dt.to_period("M").dt.to_timestamp()
+        r_sub = r_m[r_m["mes"] >= mes_inicio]
+        if not r_sub.empty:
+            ctx_rows.append(
+                {
+                    "Indicator": "Country risk (bps)",
+                    "At start": round(r_sub.iloc[0]["riesgo_pais_puntos"], 1),
+                    "Latest": round(r_m.iloc[-1]["riesgo_pais_puntos"], 1),
+                }
+            )
+    if not df_emae.empty:
+        e_m = df_emae.copy()
+        e_m["mes"] = pd.to_datetime(e_m["mes"]).dt.to_period("M").dt.to_timestamp()
+        e_sub = e_m[e_m["mes"] >= mes_inicio]
+        if not e_sub.empty:
+            ctx_rows.append(
+                {
+                    "Indicator": "EMAE index",
+                    "At start": round(e_sub.iloc[0]["emae_indice"], 2),
+                    "Latest": round(e_m.iloc[-1]["emae_indice"], 2),
+                }
+            )
+    if ctx_rows:
+        st.markdown("**Macro context at start vs. latest:**")
+        st.dataframe(pd.DataFrame(ctx_rows), use_container_width=True, hide_index=True)
+
+st.markdown("---")
+
+st.subheader("Cross-Indicator Correlations (monthly)")
+st.markdown(
+    "How the selected dollar, inflation, FX gap, BCRA reserves, country risk and EMAE move together."
+)
+
+d_sel = df[["mes", "var_dolar_mensual_pct", "inflacion_mensual_pct"]].copy().rename(
+    columns={
+        "var_dolar_mensual_pct": f"{label_tipo} change %",
+        "inflacion_mensual_pct": "Inflation %",
+    }
+)
+frames = [d_sel.set_index("mes")]
+
+if not df_brecha.empty:
+    b = df_brecha[["mes", "brecha_blue_oficial_pct"]].copy()
+    b["mes"] = pd.to_datetime(b["mes"]).dt.to_period("M").dt.to_timestamp()
+    frames.append(
+        b.set_index("mes").rename(
+            columns={"brecha_blue_oficial_pct": "FX gap (Blue/Official) %"}
+        )
+    )
+
+if not df_riesgo.empty:
+    r = df_riesgo.copy()
+    r["mes"] = pd.to_datetime(r["fecha"]).dt.to_period("M").dt.to_timestamp()
+    frames.append(r.groupby("mes")["riesgo_pais_puntos"].mean().to_frame("Country risk (bps)"))
+
+if not df_reservas.empty:
+    res = df_reservas.copy()
+    res["mes"] = pd.to_datetime(res["fecha"]).dt.to_period("M").dt.to_timestamp()
+    frames.append(
+        res.groupby("mes")["reservas_usd_millones"].mean().to_frame("Reserves (USD M)")
+    )
+
+if not df_emae.empty:
+    e = df_emae.copy()
+    e["mes"] = pd.to_datetime(e["mes"]).dt.to_period("M").dt.to_timestamp()
+    frames.append(
+        e.set_index("mes")[["emae_indice"]].rename(columns={"emae_indice": "EMAE index"})
+    )
+
+macro_monthly = pd.concat(frames, axis=1).dropna(how="all")
+corr = macro_monthly.corr(numeric_only=True)
+
+fig_corr = px.imshow(
+    corr,
+    text_auto=".2f",
+    color_continuous_scale="RdBu_r",
+    zmin=-1,
+    zmax=1,
+    aspect="auto",
+)
+fig_corr.update_layout(height=520, margin=dict(l=10, r=10, t=30, b=10))
+st.plotly_chart(fig_corr, use_container_width=True)
 
 st.markdown("---")
 
