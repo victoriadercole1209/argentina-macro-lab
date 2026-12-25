@@ -32,3 +32,12 @@ models:
       - name: tipo_dolar
         tests:
           - not_null
+
+  - name: fct_reservas
+    columns:
+      - name: fecha
+        tests:
+          - not_null
+      - name: reservas_usd_millones
+        tests:
+          - not_null

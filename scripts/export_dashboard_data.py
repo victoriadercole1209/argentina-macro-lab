@@ -15,6 +15,7 @@ OUT_DIR = Path("dashboard/data")
 TABLES = {
     "fct_dolar_vs_inflacion": "ORDER BY mes, tipo_dolar",
     "fct_brecha_cambiaria": "ORDER BY mes",
+    "fct_reservas": "ORDER BY fecha",
 }
 
 

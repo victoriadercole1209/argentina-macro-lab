@@ -21,7 +21,12 @@ TIPO_LABELS = {
 def load_data():
     df_dolar = pd.read_csv(DATA_DIR / "fct_dolar_vs_inflacion.csv", parse_dates=["mes"])
     df_brecha = pd.read_csv(DATA_DIR / "fct_brecha_cambiaria.csv", parse_dates=["mes"])
-    return df_dolar, df_brecha
+    reservas_path = DATA_DIR / "fct_reservas.csv"
+    if reservas_path.exists():
+        df_reservas = pd.read_csv(reservas_path, parse_dates=["fecha"])
+    else:
+        df_reservas = pd.DataFrame(columns=["fecha", "reservas_usd_millones"])
+    return df_dolar, df_brecha, df_reservas
 
 
 st.title("🇦🇷 Argentina Macro Lab")
@@ -30,7 +35,7 @@ st.markdown(
 )
 
 try:
-    df_dolar, df_brecha = load_data()
+    df_dolar, df_brecha, df_reservas = load_data()
 except FileNotFoundError:
     st.error(
         "No data available yet. Run the pipeline first: "
@@ -170,6 +175,25 @@ if not df_periodo.empty:
         f"In pesos, \\${monto:,.0f} from {mes_inicio.date()} is equivalent to "
         f"\\${monto / (1 + inflacion_acum):,.0f} today in purchasing power."
     )
+
+st.markdown("---")
+
+st.subheader("BCRA International Reserves (USD millions)")
+if not df_reservas.empty:
+    fig_res = px.line(
+        df_reservas,
+        x="fecha",
+        y="reservas_usd_millones",
+        labels={
+            "fecha": "Date",
+            "reservas_usd_millones": "Reserves (USD millions)",
+        },
+        color_discrete_sequence=["#2ca02c"],
+    )
+    fig_res.update_layout(showlegend=False, hovermode="x unified")
+    st.plotly_chart(fig_res, use_container_width=True)
+else:
+    st.info("Reserves data will appear after the next pipeline run.")
 
 st.markdown("---")
 
