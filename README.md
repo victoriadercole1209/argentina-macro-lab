@@ -160,9 +160,7 @@ argentina-macro-lab/
 
 ---
 
-## 10
-
-9. Design decisions
+## 9. Design decisions
 
 - **DuckDB instead of a cloud warehouse:** data volume is small (daily and monthly series), DuckDB offers local OLAP with no cost or credentials, and the `.duckdb` file is versioned as a CI artifact.
 - **dbt for transformations:** provides tests, lineage and automatic documentation, and makes business logic auditable in versioned SQL.
