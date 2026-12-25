@@ -141,7 +141,7 @@ docker run -p 8501:8501 argentina-macro-lab
 # Open http://localhost:8501
 ```
 
-The Dockerfile uses Python 3.11-slim, installs dependencies from `requirements.txt` and serves the dashboard with Streamlit on port 8501. It is a portable alternative to Streamlit Cloud (e.g. for Hugging Face Spaces, Railway, Render, or any container host).
+The Dockerfile uses Python 3.11-slim, installs dependencies from `requirements.txt` and serves the dashboard with Streamlit on port 8501.
 
 ---
 
