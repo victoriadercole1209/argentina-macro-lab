@@ -105,10 +105,14 @@ flowchart LR
 
 ## 6. Key Findings
 
-- **November 2026:** inflation 1.50%. All four dollar types beat it: blue (+3.87%, real +2.37%), CCL (+5.15%, real +3.65%), MEP (+5.01%, real +3.51%), official (+2.83%, real +1.33%).
-- **October 2026:** inflation 2.20%. Blue dollar rose only +0.36% (real −1.84%). Saving in blue that month lost purchasing power.
-- **December 2026:** real return is `NULL` until INDEC publishes CPI the following month — handled gracefully by the pipeline and shown as `NaN`.
-- **Cross-indicator view:** reserves, country risk, EMAE and FX gap are tracked alongside dollar vs. inflation, with a monthly correlation matrix for joint analysis.
+With 651 monthly records (4 exchange rates × ~163 months since 2011), 192 monthly gap observations, 7,774 daily country risk observations, 1,000 daily BCRA reserve observations and 272 monthly EMAE observations:
+
+- **November 2026:** inflation was 1.50%. All four dollar types beat it: blue (+3.87%, real +2.37%), CCL (+5.15%, real +3.65%), MEP (+5.01%, real +3.51%) and official (+2.83%, real +1.33%).
+- **October 2026:** inflation was 2.20%. Blue dollar rose only +0.36% (real return −1.84%), while CCL barely matched it (−0.27% real). Saving in blue that month lost purchasing power against inflation.
+- **Simulator (Jan 2024 → Nov 2026):** cumulative inflation was **204.4%**. $100,000 invested in Jan 2024 had the following real returns: **Pesos −67.2%**, **Blue −53.8%**, **CCL −52.8%**, **MEP −53.8%**, **Official −37.7%**. In purchasing power, $100,000 of Jan 2024 equals **$32,850** today.
+- **Latest month (December 2026):** real return is `NULL` until INDEC publishes CPI the following month — handled gracefully by the pipeline and shown as `NaN` in the dashboard.
+- **EMAE source limitation:** the official datos.gob.ar EMAE series `143.3_NO_PR_2004_A_21` currently ends in **August 2026**. The dashboard shows this clearly and will update automatically when the source publishes newer months.
+- **Cross-indicator correlations:** monthly changes (MoM) are used to avoid spurious correlation from trends; the common window is shown with its `n`.
 
 ---
 
