@@ -80,7 +80,7 @@ All sources are public, free and require no API key.
 ## 6. Roadmap
 
 - [x] **Phase 0** — Define the business question and architecture (this README).
-- [ ] **Phase 1** — Local environment, repo structure and `.gitignore`.
+- [x] **Phase 1** — Local environment, repo structure and `.gitignore`.
 - [ ] **Phase 2** — Ingestion of ArgentinaDatos and BCRA into Bronze (Parquet).
 - [ ] **Phase 3** — dbt + DuckDB modeling (Silver and Gold) with data quality tests.
 - [ ] **Phase 4** — Automation with GitHub Actions (daily cron).
