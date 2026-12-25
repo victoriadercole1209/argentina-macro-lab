@@ -81,8 +81,8 @@ All sources are public, free and require no API key.
 
 - [x] **Phase 0** — Define the business question and architecture (this README).
 - [x] **Phase 1** — Local environment, repo structure and `.gitignore`.
-- [ ] **Phase 2** — Ingestion of ArgentinaDatos and BCRA into Bronze (Parquet).
-- [ ] **Phase 3** — dbt + DuckDB modeling (Silver and Gold) with data quality tests.
+- [x] **Phase 2** — Ingestion of ArgentinaDatos and BCRA into Bronze (Parquet).
+- [x] **Phase 3** — dbt + DuckDB modeling (Silver and Gold) with data quality tests.
 - [ ] **Phase 4** — Automation with GitHub Actions (daily cron).
 - [ ] **Phase 5** — Streamlit dashboard with KPIs and simulator.
 - [ ] **Phase 6** — Final documentation, findings and public deployment.
