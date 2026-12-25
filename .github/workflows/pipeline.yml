@@ -1,0 +1,38 @@
+name: Daily pipeline
+
+on:
+  schedule:
+    # 11:00 AM Argentina = 14:00 UTC
+    - cron: '0 14 * * *'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run ingestion
+        run: python ingestion/ingest.py
+
+      - name: Run dbt build
+        working-directory: dbt_project
+        run: dbt build --profiles-dir .
+
+      - name: Upload DuckDB warehouse as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: warehouse
+          path: dbt_project/warehouse.duckdb
+          retention-days: 30
