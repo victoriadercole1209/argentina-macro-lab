@@ -214,6 +214,7 @@ argentina-macro-lab/
 - **Dockerfile:** portable deploy alternative — works on any container host.
 - **pytest in CI:** ingestion logic and idempotency are tested on every workflow run.
 - **Staging deduplication:** daily Parquet snapshots are deduplicated in dbt staging with `filename=true` and `row_number() over (partition by ... order by filename desc)`, so local reruns never duplicate rows.
+- **Staging deduplication:** daily Parquet snapshots are deduplicated in dbt staging with `filename=true` and `row_number() over (partition by ... order by filename desc)`, so local reruns never duplicate rows.
 
 ---
 
