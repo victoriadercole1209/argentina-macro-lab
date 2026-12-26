@@ -415,6 +415,8 @@ if not df_emae.empty:
     )
     fig_emae.update_layout(showlegend=False, hovermode="x unified")
     st.plotly_chart(fig_emae, use_container_width=True)
+    latest_emae_month = df_emae["mes"].max().strftime("%b %Y")
+    st.caption(f"Latest available month: {latest_emae_month} (source limitation).")
 else:
     st.info("EMAE data will appear after the next pipeline run.")
 
