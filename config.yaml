@@ -27,8 +27,7 @@ sources:
   datos_gob_ar:
     base_url: https://apis.datos.gob.ar
     endpoints:
-        emae: /series/api/series/?ids=143.3_NO_PR_2004_A_21&limit=5000&format=json
-
+                        emae: /series/api/series/?ids=143.3_NO_PR_2004_A_21&limit=1000&format=json
     timeout_seconds: 30
 
 ingestion:

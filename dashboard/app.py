@@ -259,7 +259,7 @@ for t in tipos:
             "Alternative": TIPO_LABELS.get(t, t.title()),
             "From": month_label(start_m),
             "To": month_label(end_m),
-            "Dollars bought": round(dols, 2),
+            "Dollars bought": f"{dols:,.2f}",
             "Value today (ARS)": round(valor, 0),
             "Nominal return": f"{nominal * 100:+.1f}%",
             "Real return": f"{real * 100:+.1f}%",
@@ -416,7 +416,10 @@ if not df_emae.empty:
     fig_emae.update_layout(showlegend=False, hovermode="x unified")
     st.plotly_chart(fig_emae, use_container_width=True)
     latest_emae_month = df_emae["mes"].max().strftime("%b %Y")
-    st.caption(f"Latest available month: {latest_emae_month} (source limitation).")
+    st.caption(
+        f"The series used here currently ends in {latest_emae_month}. "
+        "INDEC may have published newer months under a different series base."
+    )
 else:
     st.info("EMAE data will appear after the next pipeline run.")
 
